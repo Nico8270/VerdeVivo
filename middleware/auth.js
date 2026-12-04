@@ -1,15 +1,14 @@
 const jwt = require("jsonwebtoken");
 
 function auth(req, res, next) {
-  const header = req.headers.authorization;
-  if (!header) {
+  const header = req.headers.authorization || "";
+  const [scheme, token] = header.split(" ");
+  if (scheme !== "Bearer" || !token) {
     return res.status(401).json({ error: "Token requerido" });
   }
 
-  const token = header.split(" ")[1]; // "Bearer xxx"
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // { id, role, iat, exp }
+    req.user = jwt.verify(token, process.env.JWT_SECRET); // { id, role, iat, exp }
     next();
   } catch (err) {
     return res.status(401).json({ error: "Token inválido o expirado" });

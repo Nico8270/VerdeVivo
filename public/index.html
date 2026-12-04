@@ -2,115 +2,112 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <title>Verde Vivo - Platos veganos listos para llevar</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{tienda} · Papas fritas para llevar</title>
+  <meta name="description" content="Papas fritas crujientes hechas al momento. Pide online y sigue tu pedido." />
+  <meta name="theme-color" content="#d62828" />
+  <link rel="icon" href="img/papas-clasicas.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="header">
-    <h1>Verde Vivo</h1>
-    <p>Platos veganos saludables listos para llevar</p>
+  <a class="skip" href="#menu">Saltar al menú</a>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Inicio">
+      <img src="img/papas-clasicas.svg" alt="" width="40" height="30" />
+      <span data-store-name>Papas Fritas Don Miguel</span>
+    </a>
+    <nav class="nav">
+      <a href="#menu">Menú</a>
+      <a href="#seguimiento">Mi pedido</a>
+    </nav>
+    <button id="cart-open" class="cart-btn" aria-label="Abrir carrito">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM5.2 4l.6 3H21l-2 8H7.4l-.3-1.5L4.4 2H1v2h4.2Z"/></svg>
+      <span>Carrito</span>
+      <span id="cart-count" class="badge" hidden>0</span>
+    </button>
   </header>
 
-  <main class="container">
-    <!-- COLUMNA IZQUIERDA: MENÚ -->
-    <section class="productos">
-      <h2>Menú del día</h2>
-      <p class="hint">Haz clic en un plato para ver sus detalles y seleccionar la cantidad.</p>
-      <!-- ESTE DIV ES CLAVE PARA QUE app.js PINTE LAS TARJETAS -->
-      <div id="productos-list" class="grid"></div>
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Recién salidas de la freidora</p>
+      <h1>Papas fritas <span class="hl">crujientes</span>, hechas al momento</h1>
+      <p data-store-tagline class="lead">Papas fritas doradas, crujientes y hechas al momento</p>
+      <div class="hero-actions">
+        <a href="#menu" class="btn btn-primary btn-lg">Ver el menú</a>
+        <a href="#seguimiento" class="btn btn-ghost btn-lg">Seguir mi pedido</a>
+      </div>
+      <ul class="perks">
+        <li>🥔 Papas chilenas frescas</li>
+        <li>⏱️ Listas en 15 min</li>
+        <li>🛵 Delivery en tu zona</li>
+      </ul>
+    </div>
+    <img class="hero-img" src="img/hero.svg" alt="Cono de papas fritas" width="600" height="450" />
+  </section>
+
+  <main>
+    <section id="menu" class="section">
+      <div class="section-head">
+        <h2>Nuestro menú</h2>
+        <label class="search">
+          <span class="sr-only">Buscar en el menú</span>
+          <input id="search" type="search" placeholder="Buscar papas, salsas, bebidas…" autocomplete="off" />
+        </label>
+      </div>
+      <div id="categories" class="chips" role="tablist" aria-label="Categorías"></div>
+      <div id="products" class="grid" aria-live="polite">
+        <div class="card skeleton"></div><div class="card skeleton"></div><div class="card skeleton"></div><div class="card skeleton"></div>
+      </div>
     </section>
 
-    <!-- COLUMNA CENTRAL: CARRITO Y PEDIDO -->
-    <section class="carrito">
-      <h2>Tu carrito</h2>
-      <ul id="carrito-list"></ul>
-      <p id="carrito-total">Total: $0</p>
-      <button id="vaciar-carrito" class="secondary">Vaciar carrito</button>
-
-      <h3>Datos de entrega</h3>
-      <form id="pedido-form">
-        <input type="text" id="nombre" placeholder="Nombre completo" required />
-        <input type="tel" id="telefono" placeholder="Teléfono" required />
-        <input type="text" id="direccion" placeholder="Dirección" required />
-        <button type="submit">Confirmar pedido</button>
-      </form>
-
-      <div id="pedido-confirmacion" class="mensaje"></div>
-    </section>
-
-    <!-- COLUMNA DERECHA: SEGUIMIENTO + LOGIN -->
-    <section class="sidebar">
-      <!-- Seguimiento -->
-      <div class="seguimiento">
-        <h2>Seguimiento de pedido</h2>
-        <form id="seguimiento-form">
-          <input type="text" id="pedido-id" placeholder="ID de pedido" required />
-          <button type="submit">Consultar estado</button>
+    <section id="seguimiento" class="section track">
+      <div class="track-box">
+        <h2>¿Dónde está mi pedido?</h2>
+        <p class="muted">Ingresa el código que te dimos al pagar.</p>
+        <form id="track-form" class="inline-form">
+          <input id="track-id" type="text" placeholder="Código de pedido" required autocomplete="off" />
+          <button class="btn btn-primary" type="submit">Consultar</button>
         </form>
-        <div id="seguimiento-resultado" class="mensaje"></div>
-      </div>
-
-      <!-- Login (un solo login “normal”) -->
-      <div class="login">
-        <h2>Iniciar sesión</h2>
-        <p class="hint">
-          Inicia sesión para identificarte. Si tu cuenta tiene rol de administrador, 
-          se habilitarán opciones adicionales en la misma vista.
-        </p>
-        <form id="login-form">
-          <input
-            type="email"
-            id="login-email"
-            placeholder="Correo electrónico"
-            value="admin@gmail.com"
-            required
-          />
-          <input
-            type="password"
-            id="login-password"
-            placeholder="Contraseña"
-            required
-          />
-          <button type="submit">Iniciar sesión</button>
-        </form>
-
-        <button id="logout-btn" class="secondary hidden">Cerrar sesión</button>
-        <p id="login-status" class="mensaje">No hay sesión iniciada.</p>
-      </div>
-
-      <!-- Panel admin (solo visible si el usuario logueado es admin) -->
-      <div id="admin-panel" class="admin-panel hidden">
-        <h3>Panel de administración</h3>
-        <p class="hint">
-          Aquí podrás gestionar el catálogo cuando estés autenticado como administrador.
-        </p>
-        <button id="crear-demo-btn" class="secondary" disabled>
-          Crear producto demo
-        </button>
+        <div id="track-result"></div>
+        <div id="my-orders"></div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <small>Desarrollo Web Móvil - Verde Vivo</small>
+    <p><strong data-store-name>Papas Fritas Don Miguel</strong> · Papas fritas para llevar</p>
+    <p class="muted small">Abierto todos los días de 12:00 a 23:00 · <a href="/admin.html">Administración</a></p>
   </footer>
 
-  <!-- Modal de detalle de producto -->
-  <div id="product-modal" class="modal hidden">
-    <div class="modal-content">
-      <button id="modal-close" class="modal-close">&times;</button>
-      <img id="modal-image" class="modal-image" alt="Foto del plato" />
-      <h2 id="modal-title"></h2>
-      <p id="modal-description"></p>
-      <p id="modal-price"></p>
-      <p id="modal-stock"></p>
-      <label for="modal-quantity">Cantidad:</label>
-      <input type="number" id="modal-quantity" min="1" value="1" />
-      <button id="modal-add">Añadir al carrito</button>
-    </div>
-  </div>
+  <!-- Detalle de producto -->
+  <dialog id="product-dialog" class="dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-btn" aria-label="Cerrar">✕</button></form>
+    <div id="product-detail"></div>
+  </dialog>
 
-  <script src="app.js"></script>
+  <!-- Carrito lateral -->
+  <div id="drawer-backdrop" class="backdrop" hidden></div>
+  <aside id="drawer" class="drawer" aria-label="Carrito" aria-hidden="true">
+    <div class="drawer-head">
+      <h2>Tu pedido</h2>
+      <button id="cart-close" class="icon-btn" aria-label="Cerrar carrito">✕</button>
+    </div>
+    <div id="cart-items" class="cart-items"></div>
+    <div id="cart-footer" class="drawer-foot" hidden>
+      <div class="total-row"><span>Total</span><strong id="cart-total">$0</strong></div>
+      <button id="cart-clear" class="link-btn" type="button">Vaciar carrito</button>
+      <form id="checkout-form" class="checkout" novalidate>
+        <h3>Datos de entrega</h3>
+        <input name="customerName" placeholder="Nombre" autocomplete="name" required minlength="2" />
+        <input name="customerPhone" type="tel" placeholder="Teléfono (ej: +56 9 1234 5678)" autocomplete="tel" required />
+        <input name="customerAddress" placeholder="Dirección" autocomplete="street-address" required minlength="5" />
+        <textarea name="notes" rows="2" placeholder="Notas (opcional): sin sal, timbre malo…" maxlength="200"></textarea>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Ir a pagar</button>
+      </form>
+    </div>
+  </aside>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

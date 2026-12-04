@@ -1,137 +1,141 @@
 const express = require("express");
+const { body } = require("express-validator");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
+const { session } = require("../middleware/session");
+const { validate, asyncHandler } = require("../middleware/validate");
 
 const router = express.Router();
+router.use(session);
 
-/**
- * Obtiene el sessionId desde:
- *  - header:  x-session-id
- *  - query:   ?sessionId=...
- *  - body:    { sessionId }
- *  - fallback: "demo-session"
- */
-function getSessionId(req) {
+const MAX_PER_ITEM = 20;
+
+// Construye la respuesta del carrito: quita productos borrados o sin stock y
+// calcula precios y total en el servidor (el navegador no decide los precios).
+async function cartView(cart) {
+  await cart.populate("items.product");
+
+  const before = cart.items.length;
+  cart.items = cart.items.filter((i) => i.product && i.product.isAvailable);
+  if (cart.items.length !== before) await cart.save();
+
+  const items = cart.items.map((i) => {
+    const unitPrice = i.product.priceFor(i.size || undefined) ?? i.product.price;
+    return {
+      productId: i.product._id,
+      name: i.product.name,
+      imageUrl: i.product.imageUrl,
+      category: i.product.category,
+      size: i.size,
+      quantity: i.quantity,
+      stock: i.product.stock,
+      unitPrice,
+      subtotal: unitPrice * i.quantity,
+    };
+  });
+
+  return {
+    items,
+    count: items.reduce((a, i) => a + i.quantity, 0),
+    total: items.reduce((a, i) => a + i.subtotal, 0),
+  };
+}
+
+async function getCart(sessionId) {
   return (
-    req.headers["x-session-id"] ||
-    req.query.sessionId ||
-    req.body.sessionId ||
-    "demo-session"
+    (await Cart.findOne({ sessionId })) ||
+    (await Cart.create({ sessionId, items: [] }))
   );
 }
 
-// ===================== OBTENER CARRITO =====================
-router.get("/", async (req, res) => {
-  try {
-    const sessionId = getSessionId(req);
+const sameLine = (productId, size) => (i) =>
+  i.product.toString() === productId && (i.size || "") === (size || "");
 
-    let cart = await Cart.findOne({ sessionId }).populate("items.product");
-    if (!cart) {
-      cart = await Cart.create({ sessionId, items: [] });
-    }
+// GET /api/cart
+router.get(
+  "/",
+  asyncHandler(async (req, res) => {
+    const cart = await getCart(req.sessionId);
+    res.json(await cartView(cart));
+  })
+);
 
-    return res.json(cart);
-  } catch (err) {
-    console.error("Error al obtener carrito:", err);
-    return res.status(500).json({ error: "Error al obtener carrito" });
-  }
-});
-
-// ===================== AGREGAR / ACTUALIZAR ITEM =====================
-router.post("/item", async (req, res) => {
-  try {
-    const sessionId = getSessionId(req);
+// POST /api/cart/item  { productId, size?, quantity, mode?: "set" | "add" }
+router.post(
+  "/item",
+  [
+    body("productId").isMongoId().withMessage("Producto inválido"),
+    body("size").optional().isString().trim(),
+    body("quantity").isInt({ min: 0, max: MAX_PER_ITEM }).withMessage(`La cantidad debe estar entre 0 y ${MAX_PER_ITEM}`).toInt(),
+    body("mode").optional().isIn(["set", "add"]),
+    validate,
+  ],
+  asyncHandler(async (req, res) => {
     const { productId, quantity } = req.body;
-
-    if (!productId || quantity == null || quantity < 0) {
-      return res.status(400).json({ error: "Datos de item inválidos" });
-    }
+    const size = req.body.size || "";
+    const mode = req.body.mode || "set";
 
     const product = await Product.findById(productId);
-    if (!product) {
-      return res.status(404).json({ error: "Producto no encontrado" });
+    if (!product || !product.isAvailable) {
+      return res.status(404).json({ error: "Producto no disponible" });
+    }
+    if (product.priceFor(size || undefined) === null) {
+      return res.status(400).json({ error: "Elige un tamaño válido" });
     }
 
-    let cart = await Cart.findOne({ sessionId });
-    if (!cart) {
-      cart = await Cart.create({ sessionId, items: [] });
+    const cart = await getCart(req.sessionId);
+    const index = cart.items.findIndex(sameLine(productId, size));
+    const current = index >= 0 ? cart.items[index].quantity : 0;
+    const next = mode === "add" ? current + quantity : quantity;
+
+    // El stock es por producto, sumando todos sus tamaños en el carrito
+    const otherLines = cart.items
+      .filter((i, idx) => idx !== index && i.product.toString() === productId)
+      .reduce((a, i) => a + i.quantity, 0);
+
+    if (next + otherLines > product.stock) {
+      return res.status(400).json({ error: `Solo quedan ${product.stock} unidades de ${product.name}` });
+    }
+    if (next > MAX_PER_ITEM) {
+      return res.status(400).json({ error: `Máximo ${MAX_PER_ITEM} unidades por producto` });
     }
 
-    const index = cart.items.findIndex(
-      (item) => item.product.toString() === productId
-    );
-
-    if (index === -1) {
-      // Nuevo item
-      if (quantity > 0) {
-        cart.items.push({ product: productId, quantity });
-      }
+    if (next <= 0) {
+      if (index >= 0) cart.items.splice(index, 1);
+    } else if (index >= 0) {
+      cart.items[index].quantity = next;
     } else {
-      // Actualizar cantidad o eliminar si quantity = 0
-      if (quantity <= 0) {
-        cart.items.splice(index, 1);
-      } else {
-        cart.items[index].quantity = quantity;
-      }
+      cart.items.push({ product: productId, size, quantity: next });
     }
 
     await cart.save();
-    await cart.populate("items.product");
+    res.json(await cartView(cart));
+  })
+);
 
-    return res.json({ message: "Carrito actualizado", cart });
-  } catch (err) {
-    console.error("Error al actualizar carrito:", err);
-    return res.status(500).json({ error: "Error al actualizar carrito" });
-  }
-});
-
-// ===================== ELIMINAR ITEM ESPECÍFICO =====================
-router.delete("/item", async (req, res) => {
-  try {
-    const sessionId = getSessionId(req);
-    // 👇 AHORA acepta desde body o query
-    const productId = req.body.productId || req.query.productId;
-
-    if (!productId) {
-      return res.status(400).json({ error: "productId requerido" });
-    }
-
-    const cart = await Cart.findOne({ sessionId });
-    if (!cart) {
-      return res.status(404).json({ error: "Carrito no encontrado" });
-    }
-
-    cart.items = cart.items.filter(
-      (item) => item.product.toString() !== productId
-    );
+// DELETE /api/cart/item?productId=...&size=...
+router.delete(
+  "/item",
+  asyncHandler(async (req, res) => {
+    const productId = String(req.query.productId || "");
+    const size = String(req.query.size || "");
+    const cart = await getCart(req.sessionId);
+    cart.items = cart.items.filter((i) => !sameLine(productId, size)(i));
     await cart.save();
-    await cart.populate("items.product");
+    res.json(await cartView(cart));
+  })
+);
 
-    return res.json({ message: "Item eliminado", cart });
-  } catch (err) {
-    console.error("Error al eliminar item del carrito:", err);
-    return res
-      .status(500)
-      .json({ error: "Error al eliminar item del carrito" });
-  }
-});
-
-// ===================== VACIAR CARRITO =====================
-router.delete("/", async (req, res) => {
-  try {
-    const sessionId = getSessionId(req);
-    const cart = await Cart.findOne({ sessionId });
-
-    if (cart) {
-      cart.items = [];
-      await cart.save();
-    }
-
-    return res.json({ message: "Carrito vaciado" });
-  } catch (err) {
-    console.error("Error al vaciar carrito:", err);
-    return res.status(500).json({ error: "Error al vaciar carrito" });
-  }
-});
+// DELETE /api/cart  (vaciar)
+router.delete(
+  "/",
+  asyncHandler(async (req, res) => {
+    const cart = await getCart(req.sessionId);
+    cart.items = [];
+    await cart.save();
+    res.json(await cartView(cart));
+  })
+);
 
 module.exports = router;
+module.exports.cartView = cartView;
