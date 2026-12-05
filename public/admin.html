@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Administración · {tienda}</title>
+  <link rel="icon" href="img/papas-clasicas.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="admin">
+  <header class="topbar">
+    <a class="brand" href="/"><img src="img/papas-clasicas.svg" alt="" width="40" height="30" /><span data-store-name>Papas Fritas Don Miguel</span></a>
+    <nav class="nav"><span class="muted">Administración</span></nav>
+    <button id="logout" class="btn btn-ghost btn-sm" hidden>Cerrar sesión</button>
+  </header>
+
+  <main class="admin-main">
+    <section id="login-view" class="panel narrow">
+      <h1>Iniciar sesión</h1>
+      <p class="muted">Solo para administradores de la tienda.</p>
+      <form id="login-form" class="stack">
+        <input name="email" type="email" placeholder="Correo" autocomplete="username" required />
+        <input name="password" type="password" placeholder="Contraseña" autocomplete="current-password" required />
+        <button class="btn btn-primary btn-block" type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <section id="admin-view" hidden>
+      <div class="tabs" role="tablist">
+        <button class="chip active" data-tab="orders" role="tab">📦 Pedidos</button>
+        <button class="chip" data-tab="products" role="tab">🍟 Productos</button>
+      </div>
+
+      <div id="tab-orders">
+        <div class="section-head">
+          <h2>Pedidos</h2>
+          <div class="row-actions">
+            <select id="order-filter" aria-label="Filtrar por estado"><option value="">Todos los estados</option></select>
+            <button id="orders-refresh" class="btn btn-ghost btn-sm">Actualizar</button>
+          </div>
+        </div>
+        <div id="orders" class="admin-list"></div>
+      </div>
+
+      <div id="tab-products" hidden>
+        <div class="section-head">
+          <h2>Productos</h2>
+          <button id="new-product" class="btn btn-primary btn-sm">+ Nuevo producto</button>
+        </div>
+        <div id="products-admin" class="admin-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="product-form-dialog" class="dialog">
+    <form id="product-form" class="stack pad">
+      <h2 id="product-form-title">Nuevo producto</h2>
+      <label>Nombre <input name="name" required maxlength="80" /></label>
+      <label>Descripción <textarea name="description" rows="2" maxlength="400"></textarea></label>
+      <div class="two">
+        <label>Categoría <select name="category"></select></label>
+        <label>Stock <input name="stock" type="number" min="0" required /></label>
+      </div>
+      <div class="two">
+        <label>Precio base <input name="price" type="number" min="0" required /></label>
+        <label>Imagen (URL) <input name="imageUrl" placeholder="/img/papas-clasicas.svg o https://…" /></label>
+      </div>
+      <label>Tamaños (opcional, uno por línea: Nombre=Precio)
+        <textarea name="sizes" rows="3" placeholder="Chica=2490&#10;Mediana=3290&#10;Grande=3990"></textarea>
+      </label>
+      <label>Etiquetas (separadas por coma) <input name="tags" placeholder="Más vendido, Picante" /></label>
+      <label class="check"><input name="isAvailable" type="checkbox" checked /> Disponible en el menú</label>
+      <div class="row-actions end">
+        <button type="button" class="btn btn-ghost" id="product-form-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

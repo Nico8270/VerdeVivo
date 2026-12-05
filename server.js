@@ -1,86 +1,56 @@
-// server.js
+// server.js — punto de entrada: conecta MongoDB y levanta el servidor
 require("dotenv").config();
-const express = require("express");
 const mongoose = require("mongoose");
-const cors = require("cors");
-const path = require("path");
 const bcrypt = require("bcrypt");
 
-// Modelos
 const User = require("./models/User");
+const store = require("./config/store");
 
-// Rutas
-const productRoutes = require("./routes/productRoutes");
-const cartRoutes = require("./routes/cartRoutes");
-const authRoutes = require("./routes/authRoutes");
-const orderRoutes = require("./routes/orders");
-
-const app = express();
-
-/* ===================== ADMIN POR DEFECTO ===================== */
-async function ensureDefaultAdmin() {
-  try {
-    const email = "admin@gmail.com";
-    const existing = await User.findOne({ email });
-
-    if (!existing) {
-      const hash = await bcrypt.hash("1234", 10);
-      await User.create({
-        name: "Admin Verde Vivo",
-        email,
-        password: hash,
-        role: "admin",
-      });
-      console.log("Admin por defecto creado: admin@gmail.com / 1234");
-    } else {
-      console.log("Admin por defecto ya existe.");
-    }
-  } catch (err) {
-    console.error("Error creando admin por defecto:", err);
-  }
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
+  console.error(
+    "Falta JWT_SECRET en .env (mínimo 16 caracteres). Revisa .env.example."
+  );
+  process.exit(1);
 }
 
-/* ===================== MIDDLEWARE ===================== */
+const app = require("./app");
 
-// JSON
-app.use(express.json());
+/* ===================== ADMIN INICIAL (opcional) ===================== */
+// Solo se crea si ADMIN_EMAIL y ADMIN_PASSWORD están en .env y aún no hay un admin.
+async function ensureAdmin() {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) return;
 
-// CORS
-app.use(
-  cors({
-    origin: process.env.FRONTEND_ORIGIN || "http://localhost:3000",
-    methods: ["GET", "POST", "PUT", "DELETE"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+  if (ADMIN_PASSWORD.length < 8) {
+    console.warn("ADMIN_PASSWORD debe tener al menos 8 caracteres. No se creó el admin.");
+    return;
+  }
 
-// Servir frontend estático desde /public
-app.use(express.static(path.join(__dirname, "public")));
+  const hasAdmin = await User.exists({ role: "admin" });
+  if (hasAdmin) return;
 
-/* ===================== RUTAS API ===================== */
+  await User.create({
+    name: `Admin ${store.name}`,
+    email: ADMIN_EMAIL,
+    password: await bcrypt.hash(ADMIN_PASSWORD, 12),
+    role: "admin",
+  });
+  console.log(`Admin inicial creado: ${ADMIN_EMAIL}`);
+}
 
-app.use("/api/auth", authRoutes);
-app.use("/api/products", productRoutes);
-app.use("/api/cart", cartRoutes);
-app.use("/api/orders", orderRoutes);
-
-app.get("/ping", (req, res) => {
-  res.json({ message: "pong" });
-});
-
-/* ===================== CONEXIÓN A MONGODB ===================== */
+/* ===================== INICIO ===================== */
+const PORT = process.env.PORT || 3000;
 
 mongoose
   .connect(process.env.MONGODB_URI)
   .then(async () => {
     console.log("MongoDB conectado correctamente");
-    await ensureDefaultAdmin();
+    await ensureAdmin();
+    app.listen(PORT, () => {
+      console.log(`${store.name} funcionando en http://localhost:${PORT}`);
+    });
   })
-  .catch((e) => console.error("Error conectando a MongoDB:", e));
-
-/* ===================== LEVANTAR SERVIDOR ===================== */
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Servidor Backend en http://localhost:${PORT}`);
-});
+  .catch((e) => {
+    console.error("Error conectando a MongoDB:", e.message);
+    process.exit(1);
+  });
